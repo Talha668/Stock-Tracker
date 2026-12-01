@@ -40,8 +40,3 @@ A Django-based tracking and monitoring application with asynchronous task proces
 - run migrations
 - start redis
 - start celery
-<<<<<<< HEAD:README.md
-- start development server
-=======
-- start development server
->>>>>>> 0860455 (Add all project files):psx_tracker/README.md
