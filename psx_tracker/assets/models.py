@@ -1,5 +1,4 @@
 from django.db import models
-from django.contrib.postgres.fields import JSONField, ArrayField
 from django.contrib.postgres.indexes import BrinIndex
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators, DateTimeRangeField

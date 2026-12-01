@@ -2,493 +2,416 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>Stock Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PSX Tracker — Market Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Roboto', sans-serif;
+            background: linear-gradient(145deg, #0b1120 0%, #111827 100%);
+            min-height: 100vh;
+            padding: 28px 20px;
+        }
+
+        .container { max-width: 1440px; margin: 0 auto; }
+
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #E0E7FF, #A78BFA);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        h1::before {
+            content: "📈";
+            font-size: 2rem;
+            -webkit-background-clip: unset;
+            background: none;
+            color: #fbbf24;
+        }
+
+        .subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 24px; }
+
+        /* connection + status banner */
+        .banner {
+            display: none;
+            padding: 12px 18px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            align-items: center;
+            gap: 10px;
+        }
+        .banner.error { display: flex; background: #450a0a; color: #fecaca; border: 1px solid #7f1d1d; }
+        .banner.warn { display: flex; background: #422006; color: #fde68a; border: 1px solid #92400e; }
+        .banner .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+        .banner.live { display: flex; background: rgba(6, 78, 59, 0.35); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+        .banner.live .dot { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.7); }
+        .banner.warn .dot { background: #f59e0b; }
+        .banner.error .dot { background: #ef4444; }
+
+        /* Market stats row */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: rgba(15, 25, 45, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            padding: 16px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: center;
+            transition: all 0.2s ease;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #9ca3af;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #f1f5f9;
+            background: rgba(0,0,0,0.3);
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            word-break: break-all;
+        }
+
+        /* asset cards grid */
+        .assets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 24px;
+            margin-bottom: 36px;
+        }
+        @media (max-width: 480px) {
+            .assets-grid { grid-template-columns: 1fr; }
+        }
+
+        .asset-card {
+            background: linear-gradient(135deg, rgba(18, 25, 45, 0.95), rgba(10, 15, 27, 0.95));
+            border-radius: 28px;
+            padding: 22px 20px 24px 20px;
+            border: 1px solid rgba(71, 85, 105, 0.4);
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.5);
+            transition: transform 0.2s ease, border-color 0.2s;
+        }
+
+        .asset-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(139, 92, 246, 0.5);
+        }
+
+        .asset-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 12px;
+            gap: 8px;
+        }
+
+        .asset-name {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #eef2ff;
+            letter-spacing: -0.2px;
+        }
+
+        .asset-symbol {
+            font-size: 0.75rem;
+            background: #1e293b;
+            padding: 4px 12px;
+            border-radius: 40px;
+            color: #a5b4fc;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .asset-price-container {
+            background: rgba(2, 6, 23, 0.25);
+            border-radius: 20px;
+            padding: 14px 18px;
+            margin: 18px 0 12px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .asset-price {
+            font-size: 30px;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            letter-spacing: -0.5px;
+            color: #facc15;
+            transition: color 0.3s;
+        }
+        .asset-price.flash-up { color: #4ade80; }
+        .asset-price.flash-down { color: #f87171; }
+
+        .asset-currency {
+            font-size: 14px;
+            color: #94a3b8;
+            margin-left: 6px;
+            font-weight: 500;
+        }
+
+        .asset-change {
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 6px 16px;
+            border-radius: 32px;
+            background: #111827;
+        }
+
+        .positive { background: #064e3b; color: #4ade80; box-shadow: 0 0 6px rgba(74,222,128,0.3); }
+        .negative { background: #4a0e2e; color: #f87171; box-shadow: 0 0 6px rgba(248,113,113,0.2); }
+        .zero     { background: #1e293b; color: #cbd5e1; }
+
+        .asset-chart-container { height: 128px; margin-top: 18px; position: relative; }
+        .no-chart-data {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            font-size: 0.85rem;
+            border: 1px dashed rgba(71, 85, 105, 0.4);
+            border-radius: 16px;
+        }
+
+        .update-btn {
+            background: linear-gradient(95deg, #4f46e5, #7c3aed);
+            border: none;
+            padding: 14px 34px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1rem;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 5px 15px rgba(79, 70, 229, 0.4);
+            letter-spacing: 0.3px;
+        }
+
+        .update-btn:hover { transform: scale(1.02); background: linear-gradient(95deg, #6366f1, #8b5cf6); }
+        .update-btn:disabled { opacity: 0.6; transform: none; cursor: wait; }
+
+        #last-updated {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 0.8rem;
+            color: #9ca3af;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+        }
+
+        .loading { text-align: center; padding: 48px; color: #cbd5e1; font-size: 1.2rem; grid-column: 1 / -1; }
+
+        canvas { width: 100%; height: 100%; }
+    </style>
 </head>
-<style>
-    * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-body {
-    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
-    background: linear-gradient(145deg, #0b1120 0%, #111827 100%);
-    min-height: 100vh;
-    padding: 28px 20px;
-}
-
-.container {
-    max-width: 1440px;
-    margin: 0 auto;
-}
-
-h1 {
-    font-size: 1.9rem;
-    font-weight: 600;
-    background: linear-gradient(135deg, #E0E7FF, #A78BFA);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    letter-spacing: -0.3px;
-    margin-bottom: 28px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-h1::before {
-    content: "📉📈";
-    font-size: 2rem;
-    background: none;
-    -webkit-background-clip: unset;
-    color: #fbbf24;
-}
-
-/* Market stats row */
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 16px;
-    margin-bottom: 32px;
-}
-
-.stat-card {
-    background: rgba(15, 25, 45, 0.7);
-    backdrop-filter: blur(12px);
-    border-radius: 28px;
-    padding: 16px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    text-align: center;
-    transition: all 0.2s ease;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-}
-
-.stat-label {
-    font-size: 12px;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #9ca3af;
-    margin-bottom: 8px;
-}
-
-.stat-value {
-    font-size: 20px;
-    font-weight: 700;
-    color: #f1f5f9;
-    background: rgba(0,0,0,0.3);
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 40px;
-    font-family: 'JetBrains Mono', monospace;
-}
-
-/* asset cards grid */
-.assets-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-    gap: 24px;
-    margin-bottom: 36px;
-}
-
-.asset-card {
-    background: #0f172ad9;
-    backdrop-filter: blur(4px);
-    background: linear-gradient(135deg, rgba(18, 25, 45, 0.95), rgba(10, 15, 27, 0.95));
-    border-radius: 32px;
-    padding: 22px 20px 24px 20px;
-    border: 1px solid rgba(71, 85, 105, 0.4);
-    box-shadow: 0 20px 35px -12px rgba(0,0,0,0.5);
-    transition: transform 0.2s ease, border-color 0.2s;
-}
-
-.asset-card:hover {
-    transform: translateY(-5px);
-    border-color: rgba(139, 92, 246, 0.5);
-}
-
-.asset-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 12px;
-}
-
-.asset-name {
-    font-size: 1.4rem;
-    font-weight: 600;
-    color: #eef2ff;
-    letter-spacing: -0.2px;
-}
-
-.asset-symbol {
-    font-size: 0.75rem;
-    background: #1e293b;
-    padding: 4px 12px;
-    border-radius: 40px;
-    color: #a5b4fc;
-    font-weight: 500;
-}
-
-.asset-price-container {
-    background: #02061740;
-    border-radius: 24px;
-    padding: 14px 18px;
-    margin: 18px 0 12px 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
-.asset-price {
-    font-size: 32px;
-    font-weight: 800;
-    font-family: monospace;
-    letter-spacing: -0.5px;
-    color: #facc15;
-}
-
-.asset-currency {
-    font-size: 14px;
-    color: #94a3b8;
-    margin-left: 6px;
-    font-weight: 500;
-}
-
-.asset-change {
-    font-size: 1rem;
-    font-weight: 700;
-    padding: 6px 16px;
-    border-radius: 32px;
-    background: #111827;
-}
-
-.positive {
-    background: #064e3b;
-    color: #4ade80;
-    box-shadow: 0 0 6px rgba(74,222,128,0.3);
-}
-
-.negative {
-    background: #4a0e2e;
-    color: #f87171;
-    box-shadow: 0 0 6px rgba(248,113,113,0.2);
-}
-
-.zero {
-    background: #1e293b;
-    color: #cbd5e1;
-}
-
-.asset-chart-container {
-    height: 128px;
-    margin-top: 18px;
-    position: relative;
-}
-
-.update-btn {
-    background: linear-gradient(95deg, #4f46e5, #7c3aed);
-    border: none;
-    padding: 14px 34px;
-    border-radius: 60px;
-    font-weight: 700;
-    font-size: 1rem;
-    color: white;
-    cursor: pointer;
-    transition: 0.2s;
-    box-shadow: 0 5px 15px rgba(79, 70, 229, 0.4);
-    letter-spacing: 0.3px;
-}
-
-.update-btn:hover {
-    transform: scale(1.02);
-    background: linear-gradient(95deg, #6366f1, #8b5cf6);
-    box-shadow: 0 8px 22px rgba(124, 58, 237, 0.5);
-}
-
-.update-btn:disabled {
-    opacity: 0.6;
-    transform: none;
-    cursor: wait;
-}
-
-#last-updated {
-    text-align: center;
-    margin-top: 18px;
-    font-size: 0.8rem;
-    color: #9ca3af;
-    font-family: monospace;
-}
-
-.loading {
-    text-align: center;
-    padding: 48px;
-    color: #cbd5e1;
-    font-size: 1.2rem;
-}
-
-.error-message {
-    background: #7f1a1a;
-    color: #fecaca;
-    padding: 14px;
-    border-radius: 28px;
-    margin: 12px 0;
-    text-align: center;
-    font-weight: 500;
-}
-
-canvas {
-    width: 100%;
-    height: 100%;
-}
-</style>
 <body>
 <div class="container">
-    <h1>⚡ STOCK DASHBOARD </h1>
+    <h1>Market Dashboard</h1>
+    <div class="subtitle">PSX index, commodities &amp; crypto — live prices collected by Celery workers</div>
 
-    <div class="stats-grid" id="market-stats">
-        <div class="stat-card"><div class="stat-label">KSE-100</div><div class="stat-value" id="stat-KSE100">--</div></div>
-        <div class="stat-card"><div class="stat-label">BRENT CRUDE</div><div class="stat-value" id="stat-BRENT">--</div></div>
-        <div class="stat-card"><div class="stat-label">WTI CRUDE</div><div class="stat-value" id="stat-WTI">--</div></div>
-        <div class="stat-card"><div class="stat-label">GOLD (XAU)</div><div class="stat-value" id="stat-XAU">--</div></div>
-        <div class="stat-card"><div class="stat-label">SILVER (XAG)</div><div class="stat-value" id="stat-XAG">--</div></div>
-        <div class="stat-card"><div class="stat-label">BITCOIN</div><div class="stat-value" id="stat-BTC">--</div></div>
-    </div>
+    <div class="banner" id="banner" role="status"><span class="dot"></span><span id="banner-text"></span></div>
 
-    <div id="error-display" style="display: none;"></div>
+    <div class="stats-grid" id="market-stats"></div>
 
     <div class="assets-grid" id="assets-grid">
-        <div class="loading">📡 loading real-time volatility engine...</div>
+        <div class="loading">📡 Loading market data…</div>
     </div>
 
     <div style="text-align: center;">
-        <button class="update-btn" id="force-update-btn">🔄 FETCH LATEST PRICES</button>
+        <button class="update-btn" id="force-update-btn">🔄 Fetch latest prices</button>
     </div>
     <div id="last-updated"></div>
 </div>
 
 <script>
-    // ---------- CONFIGURATION ----------
-    const TARGET_ASSETS = ['KSE100', 'BRENT', 'WTI', 'XAU', 'XAG', 'BTC'];
-    const CURRENCY_MAP = { KSE100: 'pts', BRENT: 'USD', WTI: 'USD', XAU: 'USD', XAG: 'USD', BTC: 'USD' };
+    // ---------- DISPLAY CONFIG ----------
+    // Per-symbol display tweaks; anything not listed falls back to the API values.
     const DISPLAY_NAMES = {
         KSE100: 'KSE-100 Index', BRENT: 'Brent Crude', WTI: 'WTI Crude',
         XAU: 'Gold Spot', XAG: 'Silver Spot', BTC: 'Bitcoin'
     };
-    const ICONS = { KSE100: '🏦', BRENT: '🛢️', WTI: '⛽', XAU: '🥇', XAG: '🥈', BTC: '₿' };
+    const UNIT_OVERRIDES = { KSE100: 'pts' };
+    const DECIMALS = { KSE100: 0, BTC: 0, XAU: 2, XAG: 3 };
 
-    let charts = {};
-    let assetDataCache = {};     // store current prices + historical series for each asset
+    let charts = {};          // symbol -> Chart.js instance
+    let lastData = [];        // last successful /api/assets/ payload
+    let ws = null;
+    let wsConnected = false;
+    let pollTimer = null;
 
-    // ----- Helper: generate realistic "up & down" historical path (7 days with intraday-like volatility)
-    function generateVolatileHistory(basePrice, symbol, days = 7) {
-        if (!basePrice || basePrice <= 0) basePrice = symbol === 'KSE100' ? 45600 : (symbol === 'BTC' ? 62000 : (symbol === 'XAU' ? 2350 : 80));
-        let price = basePrice;
-        const history = [];
-        const now = new Date();
-        
-        // create realistic walk with sudden swings (like stock chart)
-        for (let i = days; i >= 0; i--) {
-            const date = new Date(now);
-            date.setDate(date.getDate() - i);
-            
-            // generate random walk but with stronger momentum and mean reversion twists
-            let volatility = 0.02;  // base 2% daily move
-            if (symbol === 'BTC') volatility = 0.045;
-            if (symbol === 'XAG') volatility = 0.025;
-            
-            // random sign with occasional streaks to mimic real market
-            let changePercent = (Math.random() - 0.5) * volatility * 2.2;
-            // add occasional spike / dip (realistic up/down pattern)
-            if (Math.random() < 0.25) changePercent += (Math.random() - 0.5) * 0.035;
-            
-            price = price * (1 + changePercent);
-            // avoid negative or zero prices
-            price = Math.max(price, symbol === 'KSE100' ? 28000 : (symbol === 'BTC' ? 15000 : 0.5));
-            
-            let rounded = price;
-            if (symbol === 'KSE100') rounded = Math.round(price);
-            else if (symbol === 'BTC') rounded = Math.round(price);
-            else if (symbol === 'XAU') rounded = parseFloat(price.toFixed(2));
-            else if (symbol === 'XAG') rounded = parseFloat(price.toFixed(3));
-            else rounded = parseFloat(price.toFixed(2));
-            
-            history.push({
-                date: date.toISOString().split('T')[0],
-                price: rounded
-            });
-        }
-        return history;
+    // ---------- HELPERS ----------
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+
+    function unitFor(asset) {
+        return UNIT_OVERRIDES[asset.symbol] || asset.currency || '';
     }
 
-    // ----- merge API data or fallback to live realistic simulation (ensures up/down movement)
-    async function fetchAssetData() {
-        let apiAssets = [];
-        try {
-            const response = await fetch('/api/assets/');
-            if (response.ok) {
-                const data = await response.json();
-                apiAssets = data.results || data || [];
-            } else {
-                console.warn("API not fully reachable, using simulated dynamic prices");
-            }
-        } catch (e) {
-            console.log("Using full simulation mode (realistic volatility)");
-        }
+    function nameFor(asset) {
+        return DISPLAY_NAMES[asset.symbol] || asset.name || asset.symbol;
+    }
 
-        const assets = [];
-        for (const symbol of TARGET_ASSETS) {
-            let matched = apiAssets.find(a => a && a.symbol === symbol);
-            let currentPrice = null;
-            let changePercent = 0;
-            
-            if (matched && matched.current_price && !isNaN(matched.current_price)) {
-                currentPrice = matched.current_price;
-                changePercent = matched.price_change || (Math.random() * 6 - 3);
-            } else {
-                // generate realistic baseline price if no API data
-                const baselines = { KSE100: 46820, BRENT: 84.5, WTI: 79.3, XAU: 2358.2, XAG: 28.45, BTC: 64200 };
-                let base = baselines[symbol] || 100;
-                // dynamic drift based on prior cache
-                if (assetDataCache[symbol] && assetDataCache[symbol].currentPrice) {
-                    let oldPrice = assetDataCache[symbol].currentPrice;
-                    let dailyDrift = (Math.random() - 0.48) * 0.025;  // slight bias
-                    currentPrice = oldPrice * (1 + dailyDrift);
-                    currentPrice = Math.max(currentPrice, symbol === 'KSE100' ? 30000 : 0.1);
-                    if (symbol === 'KSE100') currentPrice = Math.round(currentPrice);
-                    if (symbol === 'XAG') currentPrice = parseFloat(currentPrice.toFixed(3));
-                    else if (symbol !== 'KSE100' && symbol !== 'BTC') currentPrice = parseFloat(currentPrice.toFixed(2));
-                    else currentPrice = Math.round(currentPrice);
-                } else {
-                    currentPrice = base;
-                }
-                changePercent = (Math.random() - 0.5) * 4.5;
-            }
-            
-            // ensure proper numeric format
-            let finalPrice = currentPrice;
-            if (symbol === 'KSE100') finalPrice = Math.round(currentPrice);
-            else if (symbol === 'BTC') finalPrice = Math.round(currentPrice);
-            else if (symbol === 'XAG') finalPrice = parseFloat(currentPrice.toFixed(3));
-            else finalPrice = parseFloat(currentPrice.toFixed(2));
-            
-            const assetObj = {
-                id: symbol,
-                symbol: symbol,
-                name: DISPLAY_NAMES[symbol],
-                current_price: finalPrice,
-                price_change: parseFloat(changePercent.toFixed(2)),
-                currency: CURRENCY_MAP[symbol]
-            };
-            assets.push(assetObj);
-            // store in cache
-            if (!assetDataCache[symbol]) assetDataCache[symbol] = {};
-            assetDataCache[symbol].currentPrice = finalPrice;
-            assetDataCache[symbol].change = changePercent;
-        }
+    function decimalsFor(asset) {
+        return DECIMALS[asset.symbol] ?? 2;
+    }
+
+    function fmtPrice(asset, value) {
+        if (value === null || value === undefined || isNaN(value)) return '--';
+        return Number(value).toFixed(decimalsFor(asset));
+    }
+
+    function showBanner(kind, text) {
+        const b = document.getElementById('banner');
+        b.className = 'banner ' + kind;
+        document.getElementById('banner-text').textContent = text;
+    }
+    function hideBanner() { document.getElementById('banner').className = 'banner'; }
+
+    // ---------- DATA FETCHING (all data comes from the API — no client-side simulation) ----------
+    async function fetchAssets() {
+        const response = await fetch('/api/assets/', { headers: { 'Accept': 'application/json' } });
+        if (!response.ok) throw new Error(`API returned HTTP ${response.status}`);
+        const data = await response.json();
+        const assets = data.results || data;
+        if (!Array.isArray(assets) || !assets.length) throw new Error('No assets configured yet');
         return assets;
     }
 
-    // ----- generate volatile historical series (up/down dynamic)
-    async function getHistoricalSeries(asset) {
-        const symbol = asset.symbol;
-        let history = null;
-        
-        // try to fetch real history from backend if available
+    async function fetchHistory(symbol, days = 7) {
         try {
-            if (asset.id) {
-                const resp = await fetch(`/api/assets/${asset.id}/historical/?days=7`);
-                if (resp.ok) {
-                    let hist = await resp.json();
-                    if (hist && hist.length >= 5) {
-                        history = hist.map(h => ({
-                            date: h.date || h.timestamp,
-                            price: parseFloat(h.avg_price || h.price)
-                        })).filter(h => !isNaN(h.price));
-                    }
-                }
-            }
-        } catch(e) { /* fallback to synthetic */ }
-        
-        if (!history || history.length < 5) {
-            // generate ultra-realistic up-down line: random walk with high visual volatility
-            const basePrice = asset.current_price;
-            history = generateVolatileHistory(basePrice, symbol, 7);
+            const resp = await fetch(`/api/assets/${encodeURIComponent(symbol)}/historical/?days=${days}`);
+            if (!resp.ok) return [];
+            const hist = await resp.json();
+            return (hist || [])
+                .map(h => ({ date: h.date || h.timestamp, price: parseFloat(h.price ?? h.avg_price) }))
+                .filter(h => h.date && !isNaN(h.price));
+        } catch (e) {
+            return [];
         }
-        
-        // additional step: ensure the last price matches exactly current price to avoid visual discrepancy
-        if (history.length > 0 && asset.current_price) {
-            history[history.length - 1].price = asset.current_price;
-        }
-        
-        // introduce extra mini-swing for realism (makes line zigzag like real stock)
-        // smooth not needed, we keep raw variation
-        return history;
     }
-    
-    // ----- render charts with crisp up/down line (no smoothing, true random walk)
-    function renderChartForAsset(asset, historicalPrices, labels, containerId) {
-        const canvas = document.getElementById(containerId);
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (charts[containerId]) {
-            charts[containerId].destroy();
+
+    // ---------- RENDERING ----------
+    function renderStats(assets) {
+        const grid = document.getElementById('market-stats');
+        grid.innerHTML = assets.map(a => `
+            <div class="stat-card">
+                <div class="stat-label">${esc(a.symbol)}</div>
+                <div class="stat-value" id="stat-${esc(a.symbol)}">${esc(fmtPrice(a, a.current_price))} ${esc(unitFor(a))}</div>
+            </div>
+        `).join('');
+    }
+
+    function renderCards(assets) {
+        const grid = document.getElementById('assets-grid');
+        grid.innerHTML = assets.map(asset => {
+            const change = Number(asset.price_change ?? 0);
+            const changeClass = change > 0 ? 'positive' : (change < 0 ? 'negative' : 'zero');
+            const icon = { KSE100: '🏦', BRENT: '🛢️', WTI: '⛽', XAU: '🥇', XAG: '🥈', BTC: '₿' }[asset.symbol] || '📊';
+            return `
+                <div class="asset-card" data-sym="${esc(asset.symbol)}">
+                    <div class="asset-header">
+                        <span class="asset-name">${icon} ${esc(nameFor(asset))}</span>
+                        <span class="asset-symbol">${esc(asset.symbol)}</span>
+                    </div>
+                    <div class="asset-price-container">
+                        <div>
+                            <span class="asset-price" id="price-${esc(asset.symbol)}" data-value="${esc(asset.current_price ?? '')}">${esc(fmtPrice(asset, asset.current_price))}</span>
+                            <span class="asset-currency">${esc(unitFor(asset))}</span>
+                        </div>
+                        <div class="asset-change ${changeClass}" id="change-${esc(asset.symbol)}">
+                            ${change > 0 ? '+' : ''}${change.toFixed(2)}%
+                        </div>
+                    </div>
+                    <div class="asset-chart-container">
+                        <div id="chart-wrap-${esc(asset.symbol)}" style="height:100%;"></div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderChart(asset, history) {
+        const wrap = document.getElementById(`chart-wrap-${asset.symbol}`);
+        if (!wrap) return;
+        if (charts[asset.symbol]) { charts[asset.symbol].destroy(); delete charts[asset.symbol]; }
+
+        if (!history || history.length < 2) {
+            wrap.innerHTML = '<div class="no-chart-data">📊 Collecting history… (worker data needed)</div>';
+            return;
         }
-        
-        const firstPrice = historicalPrices[0];
-        const lastPrice = historicalPrices[historicalPrices.length - 1];
-        const isPositive = lastPrice >= firstPrice;
+        wrap.innerHTML = '<canvas id="chart-canvas-' + esc(asset.symbol) + '"></canvas>';
+        const ctx = document.getElementById(`chart-canvas-${asset.symbol}`).getContext('2d');
+
+        const first = history[0].price, last = history[history.length - 1].price;
+        const isPositive = last >= first;
         const lineColor = isPositive ? '#22c55e' : '#ef4444';
         const fillGradient = ctx.createLinearGradient(0, 0, 0, 128);
-        if (isPositive) {
-            fillGradient.addColorStop(0, 'rgba(34, 197, 94, 0.35)');
-            fillGradient.addColorStop(1, 'rgba(34, 197, 94, 0.02)');
-        } else {
-            fillGradient.addColorStop(0, 'rgba(239, 68, 68, 0.35)');
-            fillGradient.addColorStop(1, 'rgba(239, 68, 68, 0.02)');
-        }
-        
-        charts[containerId] = new Chart(ctx, {
+        fillGradient.addColorStop(0, isPositive ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)');
+        fillGradient.addColorStop(1, isPositive ? 'rgba(34, 197, 94, 0.02)' : 'rgba(239, 68, 68, 0.02)');
+
+        charts[asset.symbol] = new Chart(ctx, {
             type: 'line',
             data: {
-                labels: labels,
+                labels: history.map(h => {
+                    const d = new Date(h.date);
+                    return isNaN(d) ? h.date : `${d.getMonth() + 1}/${d.getDate()}`;
+                }),
                 datasets: [{
-                    data: historicalPrices,
+                    data: history.map(h => h.price),
                     borderColor: lineColor,
                     backgroundColor: fillGradient,
                     borderWidth: 2.5,
                     pointRadius: 0,
                     pointHoverRadius: 3,
-                    tension: 0.05,        // extremely low tension = sharp up/down zigzag, true stock look
-                    fill: true,
-                    stepped: false,
-                    segment: {
-                        borderDash: (ctx) => undefined,
-                    }
+                    tension: 0.05,
+                    fill: true
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                animation: { duration: 0 },   // instant update
+                animation: false,
                 plugins: {
                     legend: { display: false },
                     tooltip: {
                         mode: 'index',
                         intersect: false,
                         callbacks: {
-                            label: (tooltipItem) => {
-                                let val = tooltipItem.raw;
-                                if (asset.symbol === 'KSE100') return `${val.toFixed(0)} pts`;
-                                if (asset.symbol === 'XAG') return `${val.toFixed(3)} USD`;
-                                if (asset.symbol === 'BTC') return `$${val.toFixed(0)}`;
-                                return `$${val.toFixed(2)}`;
-                            }
+                            label: (t) => `${Number(t.raw).toFixed(decimalsFor(asset))} ${unitFor(asset)}`
                         }
                     }
                 },
@@ -500,181 +423,133 @@ canvas {
             }
         });
     }
-    
-    // ----- update DOM cards & charts with fresh data and up/down historical line
+
     async function refreshDashboard() {
-        const errorDiv = document.getElementById('error-display');
-        errorDiv.style.display = 'none';
-        
+        hideBanner();
+        let assets;
         try {
-            const assets = await fetchAssetData();
-            if (!assets.length) throw new Error("No asset data");
-            
-            // render cards structure
-            const grid = document.getElementById('assets-grid');
-            grid.innerHTML = assets.map(asset => {
-                const change = asset.price_change || 0;
-                const changeClass = change > 0 ? 'positive' : (change < 0 ? 'negative' : 'zero');
-                const currency = CURRENCY_MAP[asset.symbol] || '';
-                let priceFmt = '--';
-                const priceVal = asset.current_price;
-                if (priceVal) {
-                    if (asset.symbol === 'KSE100') priceFmt = priceVal.toFixed(0);
-                    else if (asset.symbol === 'BTC') priceFmt = priceVal.toFixed(0);
-                    else if (asset.symbol === 'XAG') priceFmt = priceVal.toFixed(3);
-                    else priceFmt = priceVal.toFixed(2);
-                }
-                const icon = ICONS[asset.symbol] || '📊';
-                return `
-                    <div class="asset-card" data-sym="${asset.symbol}">
-                        <div class="asset-header">
-                            <span class="asset-name">${icon} ${DISPLAY_NAMES[asset.symbol]}</span>
-                            <span class="asset-symbol">${asset.symbol}</span>
-                        </div>
-                        <div class="asset-price-container">
-                            <div>
-                                <span class="asset-price" id="price-${asset.symbol}">${priceFmt}</span>
-                                <span class="asset-currency">${currency}</span>
-                            </div>
-                            <div class="asset-change ${changeClass}" id="change-${asset.symbol}">
-                                ${change > 0 ? '+' : ''}${change.toFixed(2)}%
-                            </div>
-                        </div>
-                        <div class="asset-chart-container">
-                            <canvas id="chart-canvas-${asset.symbol}" style="width:100%; height:100%;"></canvas>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-            
-            // update market stats bar
-            for (let asset of assets) {
-                const statEl = document.getElementById(`stat-${asset.symbol}`);
-                if (statEl && asset.current_price) {
-                    let val = asset.current_price;
-                    let displayVal = '';
-                    if (asset.symbol === 'KSE100') displayVal = val.toFixed(0);
-                    else if (asset.symbol === 'XAG') displayVal = val.toFixed(3);
-                    else if (asset.symbol === 'BTC') displayVal = val.toFixed(0);
-                    else displayVal = val.toFixed(2);
-                    statEl.innerHTML = `${displayVal} ${CURRENCY_MAP[asset.symbol] || ''}`;
-                }
-            }
-            
-            // For each asset, generate dynamic zigzag history & draw chart
-            for (let asset of assets) {
-                const historyData = await getHistoricalSeries(asset);
-                if (historyData && historyData.length > 1) {
-                    const dates = historyData.map(h => {
-                        let d = new Date(h.date);
-                        return `${d.getMonth()+1}/${d.getDate()}`;
-                    });
-                    const prices = historyData.map(h => h.price);
-                    const canvasId = `chart-canvas-${asset.symbol}`;
-                    // small delay to ensure canvas exists
-                    setTimeout(() => {
-                        renderChartForAsset(asset, prices, dates, canvasId);
-                    }, 20);
-                } else {
-                    // fallback: generate instant volatile path
-                    const fallbackHistory = generateVolatileHistory(asset.current_price, asset.symbol, 7);
-                    const prices = fallbackHistory.map(p => p.price);
-                    const labels = fallbackHistory.map((_,idx) => `D${idx}`);
-                    setTimeout(() => {
-                        renderChartForAsset(asset, prices, labels, `chart-canvas-${asset.symbol}`);
-                    }, 20);
-                }
-            }
-            
-            updateLastUpdatedTime();
+            assets = await fetchAssets();
         } catch (err) {
-            console.error(err);
-            errorDiv.style.display = 'block';
-            errorDiv.className = 'error-message';
-            errorDiv.innerHTML = `⚠️ Failed to load market data: ${err.message}. Using simulated volatility.`;
-            // fallback: generate dummy assets to show chart movement anyway
-            const fallbackAssets = TARGET_ASSETS.map(sym => ({
-                id: sym, symbol: sym, name: DISPLAY_NAMES[sym],
-                current_price: sym === 'KSE100' ? 46200 : (sym === 'BTC' ? 63500 : (sym === 'XAU' ? 2345 : 78.5)),
-                price_change: (Math.random() * 5 - 2.5),
-                currency: CURRENCY_MAP[sym]
-            }));
-            const grid = document.getElementById('assets-grid');
-            grid.innerHTML = fallbackAssets.map(asset => {
-                const ch = asset.price_change;
-                const cls = ch >=0 ? 'positive' : 'negative';
-                return `
-                    <div class="asset-card">
-                        <div class="asset-header"><span class="asset-name">${ICONS[asset.symbol] || ''} ${DISPLAY_NAMES[asset.symbol]}</span><span class="asset-symbol">${asset.symbol}</span></div>
-                        <div class="asset-price-container"><span class="asset-price">${asset.current_price.toFixed(2)}</span><span class="asset-currency">${CURRENCY_MAP[asset.symbol]}</span><div class="asset-change ${cls}">${ch>0?'+':''}${ch.toFixed(2)}%</div></div>
-                        <div class="asset-chart-container"><canvas id="fallback-chart-${asset.symbol}" style="width:100%;height:100%;"></canvas></div>
-                    </div>
-                `;
-            }).join('');
-            for (let asset of fallbackAssets) {
-                const volHist = generateVolatileHistory(asset.current_price, asset.symbol, 8);
-                const prices = volHist.map(p => p.price);
-                const lbls = volHist.map((_,i)=> i);
-                setTimeout(() => {
-                    const cid = `fallback-chart-${asset.symbol}`;
-                    const cnvs = document.getElementById(cid);
-                    if (cnvs) {
-                        const ctxT = cnvs.getContext('2d');
-                        if (charts[cid]) charts[cid].destroy();
-                        const col = prices[prices.length-1] >= prices[0] ? '#22c55e' : '#ef4444';
-                        charts[cid] = new Chart(ctxT, {
-                            type: 'line', data: { labels: lbls, datasets: [{ data: prices, borderColor: col, borderWidth: 2.2, fill: false, tension: 0.05, pointRadius: 0 }] },
-                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } } }
-                        });
-                    }
-                }, 30);
+            if (lastData.length) {
+                showBanner('warn', 'Could not reach the price API — showing the last known values.');
+                return;
             }
-            updateLastUpdatedTime();
+            showBanner('error', `⚠️ Failed to load market data: ${err.message}. Is the Django server running with seeded data?`);
+            document.getElementById('assets-grid').innerHTML =
+                '<div class="loading">No data available. Run the seed command and make sure the API is reachable.</div>';
+            return;
+        }
+
+        lastData = assets;
+        renderStats(assets);
+        renderCards(assets);
+
+        await Promise.all(assets.map(async asset => {
+            const history = await fetchHistory(asset.symbol);
+            renderChart(asset, history);
+        }));
+
+        updateLastUpdatedTime();
+    }
+
+    // Live price updates from the WebSocket stream (server broadcasts on every new tick)
+    function applyPriceUpdate(u) {
+        const priceEl = document.getElementById(`price-${u.symbol}`);
+        if (!priceEl) return;
+        const old = parseFloat(priceEl.dataset.value);
+        const next = parseFloat(u.price);
+        if (!isNaN(next)) {
+            priceEl.textContent = fmtPrice({ symbol: u.symbol }, next);
+            priceEl.dataset.value = next;
+            priceEl.classList.remove('flash-up', 'flash-down');
+            if (!isNaN(old) && next > old) priceEl.classList.add('flash-up');
+            else if (!isNaN(old) && next < old) priceEl.classList.add('flash-down');
+        }
+        if (u.change_percent !== undefined && u.change_percent !== null) {
+            const changeEl = document.getElementById(`change-${u.symbol}`);
+            const pct = Number(u.change_percent);
+            if (changeEl) {
+                changeEl.className = 'asset-change ' + (pct > 0 ? 'positive' : (pct < 0 ? 'negative' : 'zero'));
+                changeEl.textContent = (pct > 0 ? '+' : '') + pct.toFixed(2) + '%';
+            }
+        }
+        const statEl = document.getElementById(`stat-${u.symbol}`);
+        if (statEl && !isNaN(next)) {
+            const asset = lastData.find(a => a.symbol === u.symbol);
+            if (asset) {
+                asset.current_price = next;
+                statEl.textContent = `${fmtPrice(asset, next)} ${unitFor(asset)}`;
+            }
         }
     }
-    
-    function updateLastUpdatedTime() {
-        const now = new Date();
-        document.getElementById('last-updated').innerHTML = `🕒 LAST TICK: ${now.toLocaleString('en-PK', { timeZone: 'Asia/Karachi', hour12: false })} PKT · real market swings`;
+
+    function connectWebSocket() {
+        const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        try {
+            ws = new WebSocket(`${scheme}://${window.location.host}/ws/prices/`);
+        } catch (e) { return; }
+        ws.onopen = () => {
+            wsConnected = true;
+            stopPolling();
+            showBanner('live', 'Live — streaming price updates over WebSocket');
+        };
+        ws.onmessage = (e) => {
+            try {
+                const msg = JSON.parse(e.data);
+                if (msg.type === 'price_update') applyPriceUpdate(msg);
+            } catch (err) { /* ignore malformed frames */ }
+        };
+        ws.onclose = () => {
+            wsConnected = false;
+            showBanner('warn', 'WebSocket unavailable — falling back to polling.');
+            startPolling(30000);
+            setTimeout(connectWebSocket, 15000);  // try to reconnect quietly
+        };
+        ws.onerror = () => { try { ws.close(); } catch (e) {} };
     }
-    
-    // manual price refresh + force re-generate new volatility pattern on charts
-    async function forceUpdateWithNewVolatility() {
+
+    function startPolling(interval) {
+        if (pollTimer) return;
+        pollTimer = setInterval(() => {
+            if (!wsConnected) refreshDashboard();
+        }, interval);
+    }
+    function stopPolling() {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    // ---------- MANUAL UPDATE ----------
+    async function forceUpdate() {
         const btn = document.getElementById('force-update-btn');
         btn.disabled = true;
-        btn.textContent = '⏳ UPDATING VOLATILITY...';
+        btn.textContent = '⏳ Queuing update…';
         try {
-            // we simulate a price drift for each asset: gives new up/down chart movement
-            for (let sym of TARGET_ASSETS) {
-                if (assetDataCache[sym] && assetDataCache[sym].currentPrice) {
-                    let oldPrice = assetDataCache[sym].currentPrice;
-                    let randomWalk = (Math.random() - 0.48) * 0.028; // -1.4% to +1.4% drift
-                    let newPrice = oldPrice * (1 + randomWalk);
-                    if (sym === 'KSE100') newPrice = Math.round(newPrice);
-                    else if (sym === 'XAG') newPrice = parseFloat(newPrice.toFixed(3));
-                    else if (sym !== 'BTC') newPrice = parseFloat(newPrice.toFixed(2));
-                    else newPrice = Math.round(newPrice);
-                    assetDataCache[sym].currentPrice = newPrice;
-                    assetDataCache[sym].change = (randomWalk * 100).toFixed(2);
-                }
-            }
-            await refreshDashboard();
-        } catch(e) { console.warn(e); }
-        finally {
+            const resp = await fetch('/api/fetch-all-prices/');
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.status || `HTTP ${resp.status}`);
+            showBanner('warn', 'Update queued — waiting for the Celery workers to collect fresh prices…');
+            setTimeout(refreshDashboard, 4000);  // give workers a moment, then re-render
+        } catch (err) {
+            showBanner('error', `Could not queue the update: ${err.message}. Make sure Redis and the Celery worker are running.`);
+        } finally {
             btn.disabled = false;
-            btn.textContent = '🔄 FETCH LATEST PRICES';
+            btn.textContent = '🔄 Fetch latest prices';
         }
     }
-    
-    // initial load
+
+    function updateLastUpdatedTime() {
+        const now = new Date();
+        document.getElementById('last-updated').textContent =
+            `🕒 Last refresh: ${now.toLocaleString('en-PK', { timeZone: 'Asia/Karachi', hour12: false })} PKT`;
+    }
+
+    // ---------- BOOT ----------
     window.addEventListener('DOMContentLoaded', () => {
         refreshDashboard();
-        setInterval(() => {
-            // every 55 seconds subtle auto volatility refresh
-            refreshDashboard();
-        }, 55000);
-        const manualBtn = document.getElementById('force-update-btn');
-        if (manualBtn) manualBtn.addEventListener('click', forceUpdateWithNewVolatility);
+        connectWebSocket();
+        startPolling(30000);          // safety net until/unless WS connects
+        setInterval(() => { if (!wsConnected) refreshDashboard(); }, 60000);
+        document.getElementById('force-update-btn').addEventListener('click', forceUpdate);
     });
 </script>
 </body>

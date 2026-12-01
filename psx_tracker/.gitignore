@@ -173,3 +173,5 @@ celerybeat-schedule
 tree.text
 seed_psx_data.py
 init_market_data.py
+CHANGES.md
+tree.txt

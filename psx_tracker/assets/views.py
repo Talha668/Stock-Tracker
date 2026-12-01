@@ -1,25 +1,27 @@
 from django.shortcuts import render, redirect
-from django.db.models import Avg, Max, Min, Count, Q, Sum, F, Window, Avg
-from django.db.models.functions import TruncHour, TruncDate, Rank
+from django.db.models import Avg, Max, Min, Count, Q, Sum, F
+from django.db.models.functions import TruncDate
 from django.http import JsonResponse
-from rest_framework import viewsets, generics, status
+from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
-from django.contrib.auth.models import User
 from django.utils import timezone
 from datetime import timedelta
-from .models import Asset, PriceHistory, Alert, OHLCV, Stocks, UserPortfolio, PortfolioHolding, Watchlist, TechnicalIndicator, NewsHeadline, Commodity
-from .serializers import AssetSerializer, PriceHistorySerializer, AlertSerializer, OHLCVSerializer, CommoditySerializer
+from .models import (
+Asset, PriceHistory, Alert, OHLCV, Stocks, UserPortfolio,
+PortfolioHolding, Watchlist, WatchlistItem,TechnicalIndicator, NewsHeadline, Commodity
+)
+from .serializers import (
+AssetSerializer, StockSerializer, PriceHistorySerializer,
+AlertSerializer, OHLCVSerializer, CommoditySerializer,UserPortfolioSerializer, WatchlistSerializer,
+TechnicalIndicatorSerializer
+)
 from .tasks import fetch_kse100_data, fetch_gold_silver_prices, fetch_bitcoin_price
 from django.db import connection
-from celery import current_app
 from django.conf import settings
-from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from decimal import Decimal
 import random
-
-
 
 
 
@@ -111,11 +113,7 @@ class AlertViewSet(viewsets.ModelViewSet):
         return Response({'triggered_alerts': triggered})
 
 def api_fetch_all_prices(request):
-    """Force the broker URL right before calling the task"""
-    current_app.conf.broker_url = 'redis://172.28.179.241:6379/0'
-    current_app.conf.result_backend = 'redis://172.28.179.241:6379/0'
-    
-    # API endpoint to manually trigger price updates
+    """Manually trigger the price-update tasks (Celery workers must be running)."""
     fetch_kse100_data.delay()
     fetch_gold_silver_prices.delay()
     fetch_bitcoin_price.delay()
@@ -144,7 +142,7 @@ def psql_stats(request):
 
 class StockViewSet(viewsets.ModelViewSet):
     queryset = Stocks.objects.all()
-    serializer_class = AssetSerializer
+    serializer_class = StockSerializer
     
     @action(detail=False, methods=['get'])
     def by_sector(self, request):
@@ -177,7 +175,7 @@ class StockViewSet(viewsets.ModelViewSet):
 
 class UserPortfolioViewSet(viewsets.ModelViewSet):
     queryset = UserPortfolio.objects.all()
-    serializer_class = None  # You would create a serializer
+    serializer_class = UserPortfolioSerializer
     
     @action(detail=True, methods=['get'])
     def performance(self, request, pk=None):
@@ -212,7 +210,7 @@ class UserPortfolioViewSet(viewsets.ModelViewSet):
 
 class WatchlistViewSet(viewsets.ModelViewSet):
     queryset = Watchlist.objects.all()
-    serializer_class = None
+    serializer_class = WatchlistSerializer
     
     @action(detail=True, methods=['post'])
     def add_asset(self, request, pk=None):
@@ -236,7 +234,7 @@ class WatchlistViewSet(viewsets.ModelViewSet):
 
 class TechnicalIndicatorViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = TechnicalIndicator.objects.all()
-    serializer_class = None
+    serializer_class = TechnicalIndicatorSerializer
     
     @action(detail=False, methods=['get'])
     def latest(self, request):
@@ -308,14 +306,34 @@ def sector_performance(request):
     return JsonResponse(list(sectors), safe=False)
 
 def portfolio_detail(request, portfolio_id):
-    """Render portfolio detail page"""
+    """Render portfolio detail page with server-side rendered prices.
+
+    Latest prices are passed in the template context so the table is fully
+    populated on load; the WebSocket stream then keeps them live.
+    """
     try:
         portfolio = UserPortfolio.objects.get(id=portfolio_id)
-        holdings = PortfolioHolding.objects.filter(portfolio=portfolio).select_related('asset')
-        
+        holdings = PortfolioHolding.objects.filter(
+            portfolio=portfolio
+        ).select_related('asset')
+
+        latest_prices = {}
+        for asset_id in holdings.values_list('asset_id', flat=True):
+            price = (PriceHistory.objects
+                     .filter(asset_id=asset_id)
+                     .order_by('-timestamp')
+                     .first())
+            if price:
+                latest_prices[asset_id] = float(price.price)
+
         context = {
             'portfolio': portfolio,
-            'holdings': holdings
+            'holding_rows': [
+                {'holding': h, 'price': latest_prices.get(h.asset_id)}
+                for h in holdings
+            ],
+            'ws_scheme': 'wss' if request.is_secure() else 'ws',
+            'ws_host': request.get_host(),
         }
         return render(request, 'assets/portfolio_detail.html', context)
     except UserPortfolio.DoesNotExist:
@@ -325,10 +343,14 @@ def watchlist_view(request):
     """Render watchlist page"""
     if request.user.is_authenticated:
         watchlists = Watchlist.objects.filter(user=request.user).prefetch_related('assets')
-        context = {'watchlists': watchlists}
+        context = {
+            'watchlists': watchlists,
+            'ws_scheme': 'wss' if request.is_secure() else 'ws',
+            'ws_host': request.get_host(),
+        }
         return render(request, 'assets/watchlist.html', context)
-    else:
-        return redirect('login')
+    # No dedicated login page exists yet — send the user to the admin login.
+    return redirect('/admin/login/?next=/watchlist/')
     
 
 class CommodityViewSet(viewsets.ReadOnlyModelViewSet):
@@ -351,8 +373,8 @@ class CommodityViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'])
     def energy(self, request):
         """Get energy commodities"""
-        energy = self.queryset.filter(Commodity_type='ENERGY')
-        serializer =  self.get_serializer(energy, many=True)
+        energy = self.queryset.filter(commodity_type='ENERGY')
+        serializer = self.get_serializer(energy, many=True)
         return Response(serializer.data)
     
 
@@ -558,15 +580,17 @@ def calculate_price_change(asset):
     """Calculate 24h price change percentage from PriceHistory"""
     now = timezone.now()
     yesterday = now - timedelta(days=1)
-    
-    # Get current price
-    current = PriceHistory.objects.filter(asset=asset).first()
-    # Get price from 24 hours ago
+
+    # Latest recorded price
+    current = PriceHistory.objects.filter(
+        asset=asset
+    ).order_by('-timestamp').first()
+    # Price closest to 24 hours ago
     old = PriceHistory.objects.filter(
-        asset=asset, 
+        asset=asset,
         timestamp__gte=yesterday
     ).order_by('timestamp').first()
-    
+
     if current and old and old.price > 0:
         change = ((current.price - old.price) / old.price) * 100
         return round(float(change), 2)

@@ -1,93 +1,224 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>{{ portfolio.name }} - Portfolio</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ portfolio.name }} — Portfolio | PSX Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
-        .portfolio-container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        .summary-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 10px; margin-bottom: 30px; }
-        .holdings-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .holdings-table th { background: #f8f9fa; padding: 15px; text-align: left; }
-        .holdings-table td { padding: 15px; border-bottom: 1px solid #dee2e6; }
-        .positive { color: #28a745; }
-        .negative { color: #dc3545; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Roboto', sans-serif;
+            background: linear-gradient(145deg, #0b1120 0%, #111827 100%);
+            min-height: 100vh;
+            padding: 28px 20px;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        .summary-card {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            padding: 28px 30px;
+            border-radius: 24px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 35px -12px rgba(79, 70, 229, 0.45);
+        }
+        .summary-card h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: 6px; }
+        .summary-card p { color: rgba(255, 255, 255, 0.85); margin-bottom: 16px; }
+        .summary-stats { display: flex; flex-wrap: wrap; gap: 14px; }
+        .summary-stat {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 10px 18px;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-weight: 700;
+        }
+        .summary-stat span { display: block; font-family: 'Inter', sans-serif; font-size: 0.72rem; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.75); margin-bottom: 4px; }
+
+        .table-wrap { border-radius: 20px; overflow: hidden; border: 1px solid rgba(71, 85, 105, 0.4); background: #0f172ad9; }
+        .table-scroll { overflow-x: auto; }
+
+        table { width: 100%; border-collapse: collapse; min-width: 760px; }
+        thead th {
+            background: rgba(30, 41, 59, 0.9);
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #9ca3af;
+            white-space: nowrap;
+        }
+        tbody td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(71, 85, 105, 0.25);
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-size: 0.92rem;
+            white-space: nowrap;
+        }
+        tbody td:first-child { font-family: 'Inter', sans-serif; }
+        .symbol-cell strong { display: block; color: #eef2ff; font-size: 1rem; }
+        .symbol-cell small { color: #94a3b8; }
+        .pos { color: #4ade80; }
+        .neg { color: #f87171; }
+
+        .banner {
+            display: flex;
+            padding: 12px 18px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            align-items: center;
+            gap: 10px;
+            background: rgba(6, 78, 59, 0.35);
+            color: #86efac;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+        .banner .dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.7); flex-shrink: 0; }
+
+        a.back-link { color: #a5b4fc; text-decoration: none; font-size: 0.9rem; display: inline-block; margin-top: 22px; }
+        a.back-link:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
-    <div class="portfolio-container">
+    <div class="container">
         <div class="summary-card">
             <h1>{{ portfolio.name }}</h1>
-            <p>{{ portfolio.description }}</p>
-            <div id="portfolio-summary"></div>
+            <p>{{ portfolio.description|default:"Personal investment portfolio" }}</p>
+            <div class="summary-stats" id="portfolio-summary"></div>
         </div>
-        
-        <table class="holdings-table">
-            <thead>
-                <tr>
-                    <th>Symbol</th>
-                    <th>Quantity</th>
-                    <th>Avg Price</th>
-                    <th>Current Price</th>
-                    <th>Invested</th>
-                    <th>Current Value</th>
-                    <th>P/L</th>
-                    <th>P/L %</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for holding in holdings %}
-                <tr>
-                    <td><strong>{{ holding.asset.symbol }}</strong><br><small>{{ holding.asset.name }}</small></td>
-                    <td>{{ holding.quantity }}</td>
-                    <td>{{ holding.average_price|floatformat:2 }}</td>
-                    <td id="price-{{ holding.asset.symbol }}">--</td>
-                    <td>{{ holding.invested_amount|floatformat:2 }}</td>
-                    <td id="value-{{ holding.asset.symbol }}">--</td>
-                    <td id="pl-{{ holding.asset.symbol }}" class="positive">--</td>
-                    <td id="plpct-{{ holding.asset.symbol }}" class="positive">--</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+
+        <div class="banner"><span class="dot"></span><span id="ws-status">Connecting to the live price stream…</span></div>
+
+        <div class="table-wrap">
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Quantity</th>
+                            <th>Avg Price</th>
+                            <th>Current Price</th>
+                            <th>Invested</th>
+                            <th>Current Value</th>
+                            <th>P/L</th>
+                            <th>P/L %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in holding_rows %}
+                        {% with h=row.holding %}
+                        <tr data-symbol="{{ h.asset.symbol }}" data-quantity="{{ h.quantity }}" data-avg="{{ h.average_price }}" data-invested="{{ h.invested_amount }}">
+                            <td class="symbol-cell"><strong>{{ h.asset.symbol }}</strong><small>{{ h.asset.name }}</small></td>
+                            <td>{{ h.quantity|floatformat:"4g" }}</td>
+                            <td>{{ h.average_price|floatformat:2 }}</td>
+                            <td id="price-{{ h.asset.symbol }}" data-value="{{ row.price|floatformat:4 }}">
+                                {{ row.price|floatformat:2|default:'--' }}
+                            </td>
+                            <td>{{ h.invested_amount|floatformat:2 }}</td>
+                            <td id="value-{{ h.asset.symbol }}">--</td>
+                            <td id="pl-{{ h.asset.symbol }}">--</td>
+                            <td id="plpct-{{ h.asset.symbol }}">--</td>
+                        </tr>
+                        {% endwith %}
+                        {% empty %}
+                        <tr><td colspan="8">No holdings yet — add some in the admin panel.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <a class="back-link" href="/">← Back to dashboard</a>
     </div>
-    
+
     <script>
-        // WebSocket connection for real-time updates
-        const ws = new WebSocket('ws://localhost:8000/ws/prices/');
-        
-        ws.onmessage = function(e) {
-            const data = JSON.parse(e.data);
-            if (data.type === 'price_update') {
-                updateHolding(data.symbol, data.price);
-            }
-        };
-        
+        // WebSocket URL is derived from the current page (ws/wss + host) — no hardcoded host.
+        const wsScheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        let ws;
+
+        function connect() {
+            ws = new WebSocket(`${wsScheme}://${window.location.host}/ws/prices/`);
+            ws.onopen = () => {
+                document.getElementById('ws-status').textContent =
+                    'Live — streaming price updates over WebSocket';
+            };
+            ws.onmessage = (e) => {
+                try {
+                    const data = JSON.parse(e.data);
+                    if (data.type === 'price_update') updateHolding(data.symbol, data.price);
+                } catch (err) { /* ignore malformed frames */ }
+            };
+            ws.onclose = () => {
+                document.getElementById('ws-status').textContent =
+                    'Live stream unavailable — prices refresh on page load.';
+                setTimeout(connect, 15000);
+            };
+            ws.onerror = () => { try { ws.close(); } catch (err) {} };
+        }
+
         function updateHolding(symbol, price) {
+            const row = document.querySelector(`tr[data-symbol="${CSS.escape(symbol)}"]`);
+            if (!row) return;
             const priceEl = document.getElementById(`price-${symbol}`);
             const valueEl = document.getElementById(`value-${symbol}`);
             const plEl = document.getElementById(`pl-${symbol}`);
             const plpctEl = document.getElementById(`plpct-${symbol}`);
-            
-            if (priceEl) {
-                priceEl.textContent = parseFloat(price).toFixed(2);
-                
-                // Get the row
-                const row = priceEl.closest('tr');
-                const quantity = parseFloat(row.cells[1].textContent);
-                const avgPrice = parseFloat(row.cells[2].textContent);
-                const invested = parseFloat(row.cells[4].textContent);
-                
-                const currentValue = quantity * parseFloat(price);
-                const pl = currentValue - invested;
-                const plpct = (pl / invested) * 100;
-                
-                valueEl.textContent = currentValue.toFixed(2);
-                plEl.textContent = pl.toFixed(2);
-                plpctEl.textContent = plpct.toFixed(2) + '%';
-                
-                plEl.className = pl >= 0 ? 'positive' : 'negative';
-                plpctEl.className = plpct >= 0 ? 'positive' : 'negative';
-            }
+
+            const p = parseFloat(price);
+            if (isNaN(p)) return;
+
+            const quantity = parseFloat(row.dataset.quantity);
+            const invested = parseFloat(row.dataset.invested);
+
+            priceEl.textContent = p.toFixed(2);
+            priceEl.dataset.value = p;
+
+            const currentValue = quantity * p;
+            const pl = currentValue - invested;
+            const plpct = invested > 0 ? (pl / invested) * 100 : 0;
+
+            valueEl.textContent = currentValue.toFixed(2);
+            plEl.textContent = `${pl >= 0 ? '+' : ''}${pl.toFixed(2)}`;
+            plpctEl.textContent = `${plpct >= 0 ? '+' : ''}${plpct.toFixed(2)}%`;
+
+            plEl.className = pl >= 0 ? 'pos' : 'neg';
+            plpctEl.className = plpct >= 0 ? 'pos' : 'neg';
+            valueEl.className = pl >= 0 ? 'pos' : 'neg';
         }
+
+        // Server-rendered summary + initial table fill (works even without WebSocket)
+        document.addEventListener('DOMContentLoaded', () => {
+            let invested = 0, value = 0;
+            document.querySelectorAll('tbody tr[data-symbol]').forEach(row => {
+                invested += parseFloat(row.dataset.invested || 0);
+                const priceEl = row.cells[3];
+                const p = parseFloat(priceEl.dataset.value);
+                if (!isNaN(p)) {
+                    updateHolding(row.dataset.symbol, p);
+                    value += parseFloat(row.dataset.quantity) * p;
+                }
+            });
+
+            const totalPl = value - invested;
+            const totalPct = invested > 0 ? (totalPl / invested) * 100 : 0;
+            const cls = totalPl >= 0 ? 'pos' : 'neg';
+            document.getElementById('portfolio-summary').innerHTML = `
+                <div class="summary-stat"><span>Invested</span>${invested.toFixed(2)}</div>
+                <div class="summary-stat"><span>Current value</span>${value.toFixed(2)}</div>
+                <div class="summary-stat"><span>P/L</span><span class="${cls}" style="display:inline">${totalPl >= 0 ? '+' : ''}${totalPl.toFixed(2)}</span></div>
+                <div class="summary-stat"><span>Return %</span><span class="${cls}" style="display:inline">${totalPct >= 0 ? '+' : ''}${totalPct.toFixed(2)}%</span></div>
+            `;
+            connect();
+        });
     </script>
 </body>
 </html>

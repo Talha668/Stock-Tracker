@@ -1,7 +1,13 @@
 from django.contrib import admin
-from django.contrib.postgres import fields
-from django_json_widget.widgets import JSONEditorWidget
+from django.db import models as django_models
 from .models import *
+
+try:
+    # Optional dependency (pip install django-json-widget) for a nicer JSON editor
+    from django_json_widget.widgets import JSONEditorWidget
+    JSON_EDITOR_WIDGET = JSONEditorWidget
+except ImportError:
+    JSON_EDITOR_WIDGET = None
 
 
 
@@ -27,9 +33,10 @@ class AssetAdmin(admin.ModelAdmin):
     inlines = [PriceHistoryInline]
     
     # PostgreSQL JSON field widget
-    formfield_overrides = {
-        fields.JSONField: {'widget': JSONEditorWidget},
-    }
+    if JSON_EDITOR_WIDGET is not None:
+        formfield_overrides = {
+            django_models.JSONField: {'widget': JSON_EDITOR_WIDGET},
+        }
 
 @admin.register(Stocks)
 class StockAdmin(admin.ModelAdmin):
@@ -115,9 +122,10 @@ class TechnicalIndicatorAdmin(admin.ModelAdmin):
     list_filter = ['indicator_type', 'asset']
     search_fields = ['asset__symbol']
     
-    formfield_overrides = {
-        fields.JSONField: {'widget': JSONEditorWidget},
-    }
+    if JSON_EDITOR_WIDGET is not None:
+        formfield_overrides = {
+            django_models.JSONField: {'widget': JSON_EDITOR_WIDGET},
+        }
 
 @admin.register(MarketHoliday)
 class MarketHolidayAdmin(admin.ModelAdmin):
